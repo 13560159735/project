@@ -41,10 +41,60 @@ def prepare_today_file()->str:
     shutil.copy2(yesterday_file,today_file)
     print(f"已复制{yesterday_file}并重命名为{today_file}")
     return today_file
+
+
+columnNeedClear = {
+    '档主名':5,
+    '空档':6,
+    '备注':7,
+    '连档说明':8,
+    '经营项目':9,
+    '签约日':10,
+    '起租日':11,
+    '到期日':12,
+    '月份':13,
+    '保证金':14,
+    '管理费':15,
+    '档主身份证':16,
+    '档主联系电话':17,
+    '押金收费日期':18,
+    '押金收费方式_民生':19,
+    '押金收费方式_现金':20,
+    '押金收费方式_李文州':21,
+    '押金收费方式_陈龙炎':22,
+    '押金收费方式_合计':23,
+    '租金收费日期':24,
+    '租金收款方式_民生':25,
+    '租金收款方式_现金':26,
+    '租金收款方式_李文州':27,
+    '租金收款方式_陈龙炎':28,
+    '租金收款方式_合计':29,
+    '未交合计':30
+}
+
+def clear_file(file_path):
+    wbChild = load_workbook(file_path)
+    wsChild = wbChild.worksheets[0]
+    last_row = wsChild.max_row
+    last_col = wsChild.max_column
+    for rowIndexFrom1 in range(3,last_row+1):
+        target = wsChild.cell(row=rowIndexFrom1,column=columnNeedClear['到期日']).value
+        if target:
+            today = datetime.now().replace(hour=0,minute=0,second=0,microsecond=0)
+            if target < today:
+                for k,v in columnNeedClear.items():
+                    wsChild.cell(row=rowIndexFrom1,column=v).value = None
+    wbChild.save(file_path)
+    wbChild.close()
+
+
     
 
 def main():
     file_path = prepare_today_file()
+    if not file_path:
+        return
+    clear_file(file_path)
 
 
 if __name__ == "__main__":
