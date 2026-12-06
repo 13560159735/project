@@ -72,6 +72,13 @@ columnNeedClear = {
     '未交合计':30
 }
 
+columnNotNeedClear = {
+    '序号':1,
+    '基本区域':2,
+    '摊号':3,
+    '方案_租金':4
+}
+
 def clear_file(file_path):
     wbChild = load_workbook(file_path)
     wsChild = wbChild.worksheets[0]
@@ -87,6 +94,70 @@ def clear_file(file_path):
     wbChild.save(file_path)
     wbChild.close()
 
+def parse_expire_date(value):
+    if isinstance(value,datetime):
+        return value.date()
+    if isinstance(value,date):
+        return value
+    if isinstance(value,str):
+        text = value.strip()
+        # 依次尝试几种常见的日期写法：2026-12-12，2026/12/12，2026.12.12，2026年12月12日
+        for fmt in ('%Y-%m-%d','%Y/%m/%d','%Y.%m.%d','%Y年%m月%d日'):
+            try:
+                return datetime.strptime(text,fmt).date()
+            except ValueError:
+                # 当前格式匹配不上，就换下一种格式继续试
+                continue
+    return None
+
+
+def collectInformation(file_path):
+    try:
+        # read_only=True 只读模式
+        wbChild = load_workbook(file_path,read_only=True)
+    except PermissionError:
+        # Excel 正在保存文件的一瞬间，会把文件短暂锁住，下一轮再检查
+        print(f"文件被占用，本次统计跳过:{file_path}")
+        return
+    wsChild = wbChild.worksheets[0]
+    today =date.today()
+    # iter_rows(values_only=True) 按行批量读取，返回整行所有单元格的值组成的元组
+    # min_row=3 表示从第3行开始(前两行是表头)
+    for row in wsChild.iter_rows(min_row=3,values_only=True):
+        # 列号从1开始数，元组下标从0开始数，所以用列号取值时都要减1
+        area = row[columnNotNeedClear['基本区域']-1]
+        stallNumber = row[columnNotNeedClear['摊号']-1]
+        name = row[columnNeedClear['档主名']-1]
+        id = row[columnNeedClear['档主身份证']-1]
+        phone = row[columnNeedClear['档主联系电话']-1]
+        expireDay = row[columnNeedClear['到期日']-1]
+
+        if name and not id:
+            print(f'基本区域:{area} 摊号:{stallNumber} 的{name}需要核实档主身份证')
+        if name and not phone:
+             print(f'基本区域:{area} 摊号:{stallNumber} 的{name}需要核实档主联系电话')
+        expireDate = parse_expire_date(expireDay)
+        if expireDate and (expireDate-today).days <= 15:
+            print(f'基本区域:{area} 摊号：{stallNumber}的{name}还剩15天合同到期')
+    wbChild.close()
+
+            
+def get_file_signature(path:str)-> tuple:
+    stat = os.stat(path)
+    # 获取文件最后修改时间
+    mtime = stat.st_mtime
+    # 获取文件大小
+    size = stat.st_size
+    # 以只读(read)模式，二进制(binary)模式，返回bytes
+    with open(path,"rb") as f:
+        #获取文件的bytes
+        readBinaryBytes = f.read()
+        #获取MD5摘要
+        md5Origin = hashlib.md5(readBinaryBytes)
+        # 将MD5摘要成32个字符的16进制字符串
+        md5Hex = md5Origin.hexdigest()
+    return mtime,size,md5Hex
+
 
     
 
@@ -95,6 +166,12 @@ def main():
     if not file_path:
         return
     clear_file(file_path)
+    collectInformation(file_path)
+
+    print(f'开始监听：{file_path},按ctrl+c退出')
+    last_sig = get_file_signature(file_path)
+
+
 
 
 if __name__ == "__main__":
