@@ -63,3 +63,5 @@ else:
     klines = data['data'][symbol]['m1']
     for row in klines:
         print(row)
+
+
