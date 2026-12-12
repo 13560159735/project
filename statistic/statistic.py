@@ -158,8 +158,8 @@ def get_file_signature(path:str)-> tuple:
         md5Hex = md5Origin.hexdigest()
     return mtime,size,md5Hex
 
-
-    
+CHECK_INTERVAL = 1    # 轮询间隔（秒）
+   
 
 def main():
     file_path = prepare_today_file()
@@ -171,7 +171,16 @@ def main():
     print(f'开始监听：{file_path},按ctrl+c退出')
     last_sig = get_file_signature(file_path)
 
-
+    while True:
+        time.sleep(CHECK_INTERVAL)
+        try:
+            current_sig = get_file_signature(file_path)
+        except(FileNotFoundError,PermissionError):
+            continue
+        if current_sig != last_sig:
+            print('文件已被修改')
+            collectInformation(file_path)
+            last_sig = current_sig
 
 
 if __name__ == "__main__":
