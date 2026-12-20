@@ -58,11 +58,11 @@ columnNeedClear = {
     '档主身份证':16,
     '档主联系电话':17,
     '押金收费日期':18,
-    '押金收费方式_民生':19,
-    '押金收费方式_现金':20,
-    '押金收费方式_李文州':21,
-    '押金收费方式_陈龙炎':22,
-    '押金收费方式_合计':23,
+    '押金收款方式_民生':19,
+    '押金收款方式_现金':20,
+    '押金收款方式_李文州':21,
+    '押金收款方式_陈龙炎':22,
+    '押金收款方式_合计':23,
     '租金收费日期':24,
     '租金收款方式_民生':25,
     '租金收款方式_现金':26,
@@ -78,6 +78,38 @@ columnNotNeedClear = {
     '摊号':3,
     '方案_租金':4
 }
+
+# 合并columnNeedClear和columnNotNeedClear
+columnAll = {
+    **columnNotNeedClear,
+    **columnNeedClear
+}
+
+# 需要计算合计的列
+sumColumnNames = [
+    '方案_租金',
+    '保证金',
+    '管理费',
+    '押金收款方式_民生',
+    '押金收款方式_现金',
+    '押金收款方式_李文州',
+    '押金收款方式_陈龙炎',
+    '押金收款方式_合计',
+    '租金收款方式_民生',
+    '租金收款方式_现金',
+    '租金收款方式_李文州',
+    '租金收款方式_陈龙炎',
+    '租金收款方式_合计',
+    '未交合计'
+]
+
+def toNumber(value):
+    if isinstance(value,(int,float)):
+        return value
+    return 0
+    
+
+
 
 def clear_file(file_path):
     wbChild = load_workbook(file_path)
@@ -130,11 +162,51 @@ def collectInformation(file_path):
     unsignedTotal = 0          # 未签合同：起租日和到期日不为同一天，但签约日为空
     vacantTotal = 0            # 空置可租：起租日和到期日都为空
 
+    # 合计行各列的总和（自己算，不依赖文件里公式的计算结果）
+    totals = {}
+    for name in sumColumnNames:
+        totals[name] = 0
+
 
     # iter_rows(values_only=True) 按行批量读取，返回整行所有单元格的值组成的元组
     # min_row=3 表示从第3行开始(前两行是表头)
-    for row in wsChild.iter_rows(min_row=3,values_only=True):
+    for rowTuple in wsChild.iter_rows(min_row=3,values_only=True):
+        # 元组不能修改，先转成列表，方便把算出来的合计值回填
+        row = list(rowTuple)
         # 列号从1开始数，元组下标从0开始数，所以用列号取值时都要减1
+        # 押金收款方式_合计 = 民生 + 现金 + 李文州 + 陈龙炎
+        depositTotal = (
+            toNumber(row[columnNeedClear['押金收款方式_民生']-1])+
+            toNumber(row[columnNeedClear['押金收款方式_现金']-1])+
+            toNumber(row[columnNeedClear['押金收款方式_李文州']-1])+
+            toNumber(row[columnNeedClear['押金收款方式_陈龙炎']-1])
+        )
+
+        # 租金收款方式_合计 = 民生 + 现金 + 李文州 + 陈龙炎
+        rentTotal = (
+            toNumber(row[columnNeedClear['租金收款方式_民生']-1])+
+            toNumber(row[columnNeedClear['租金收款方式_现金']-1])+
+            toNumber(row[columnNeedClear['租金收款方式_李文州']-1])+
+            toNumber(row[columnNeedClear['租金收款方式_陈龙炎']-1])
+        )
+
+        # 未交合计 = 保证金 + 管理费 - 押金合计 - 租金合计
+        unpaidTotal = (
+            toNumber(row[columnNeedClear['保证金']-1])+
+            toNumber(row[columnNeedClear['管理费']-1])-
+            depositTotal-
+            rentTotal
+        )
+
+        row[columnNeedClear['押金收款方式_合计']-1] = depositTotal
+        row[columnNeedClear['租金收款方式_合计']-1] = rentTotal
+        row[columnNeedClear['未交合计']-1] = unpaidTotal
+
+
+
+
+
+
         area = row[columnNotNeedClear['基本区域']-1]
         stallNumber = row[columnNotNeedClear['摊号']-1]
         name = row[columnNeedClear['档主名']-1]
