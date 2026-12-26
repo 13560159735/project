@@ -121,8 +121,24 @@ def clear_file(file_path):
         if target:
             today = datetime.now().replace(hour=0,minute=0,second=0,microsecond=0)
             if target < today:
+                
+                #目前兼容多档口，后期可能优化表结构，这块代码需重构
+                linkNote = wsChild.cell(row=rowIndexFrom1,column=columnNeedClear['连档说明']).value
+
+                #当前行columnNeedClear列全部置None
                 for k,v in columnNeedClear.items():
                     wsChild.cell(row=rowIndexFrom1,column=v).value = None
+
+                #连档处理
+                #如果当前行的"连档说明"不为空，例如'A003/A004'
+                if linkNote:
+                    #以'/'分割连档说明，得到连档号列表['A003','A004']
+
+
+
+
+
+    collectInformation(file_path)
     wbChild.save(file_path)
     wbChild.close()
 
@@ -285,7 +301,6 @@ def main():
     if not file_path:
         return
     clear_file(file_path)
-    collectInformation(file_path)
 
     print(f'开始监听：{file_path},按ctrl+c退出')
     last_sig = get_file_signature(file_path)
