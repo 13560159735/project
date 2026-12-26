@@ -202,9 +202,14 @@ def collectInformation(file_path):
         row[columnNeedClear['租金收款方式_合计']-1] = rentTotal
         row[columnNeedClear['未交合计']-1] = unpaidTotal
 
+        if row[columnNotNeedClear['序号']-1] == '合计':
+            for name in sumColumnNames:
+                row[columnAll[name]-1] = totals[name]
+        else:
+            for name in sumColumnNames:
+                totals[name] = totals[name] + toNumber(row[columnAll[name]-1])
 
-
-
+        print('当前行的值为：',row)
 
 
         area = row[columnNotNeedClear['基本区域']-1]
@@ -248,6 +253,10 @@ def collectInformation(file_path):
     print(f'已签合同总数：{signedTotal}')
     print(f'未签合同总数：{unsignedTotal}')
     print(f'空置可租总数：{vacantTotal}')
+    print(f'押金收款总和:{totals['押金收款方式_合计']}')
+    print(f'租金收款总和:{totals['租金收款方式_合计']}')
+    print(f'未交合计总和:{totals['未交合计']}')
+    print(f'方案_租金总和:{totals['方案_租金']}')
 
     wbChild.close()
 
@@ -295,3 +304,47 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+
+# 最小案例详解：
+
+# 原始：
+# 序号   保证金  管理费   合计
+# 1       10     20      表达式
+# 2       40     50      表达式
+# 总计    表达式  表达式  表达式
+
+# sumColumnNames=['保证金','管理费','合计']
+# totals={
+#     '保证金':0,
+#     '管理费':0,
+#     '合计':0,
+# }
+# 当遍历到：
+# 1       10     20      表达式
+# 时候：
+# 1       10     20      30
+
+# totals={
+#     '保证金':10,
+#     '管理费':20,
+#     '合计':30,
+# }
+
+# 当遍历到
+# 2       40     50      表达式
+# 时候：
+# 2       40     50      90
+
+# totals={
+#     '保证金':50,
+#     '管理费':70,
+#     '合计':120,
+# }
+
+# 最终
+# 序号   保证金  管理费   合计
+# 1       10     20       30
+# 2       40     50      90
+# 总计    50     70      120
